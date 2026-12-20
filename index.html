@@ -685,7 +685,7 @@ a{color:#29b6f6}a:hover{color:#7fd3fa}
 </section>
 <template data-sc="if" value="{{ isLive }}" hint-placeholder-val="{{ false }}"><section class="panel" aria-label="模拟账户数据">
 <div class="hd"><span>模拟账户数据</span><span class="note">只存在这台电脑的这个浏览器里</span></div>
-<div style="padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12px"><div class="note" style="line-height: 1.5">{{ storeNote }}</div><button type="button" class="btn" onClick="{{ resetAcct }}" style="border: 1px solid {{ resetBorder }}; background: transparent; color: {{ resetFg }}">{{ resetLabel }}</button></div>
+<div style="padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12px"><div class="note" style="line-height: 1.5">{{ storeNote }}</div><button type="button" class="btn" onClick="{{ snapGo }}" style="border: 1px solid #2d3746; background: transparent; color: #29b6f6">{{ snapLabel }}</button><button type="button" class="btn" onClick="{{ resetAcct }}" style="border: 1px solid {{ resetBorder }}; background: transparent; color: {{ resetFg }}">{{ resetLabel }}</button></div>
 </section></template>
 <template data-sc="if" value="{{ showDemo }}" hint-placeholder-val="{{ true }}"><section class="panel" aria-label="演示开关">
 <div class="hd"><span>演示开关（设计用，开发版删掉）</span></div>
@@ -1141,7 +1141,7 @@ const demos = [['normal', '正常'], ['dd10', '回撤 10%'], ['dd15', '回撤 15
 const v = st.view; const upC = down ? '#5d6876' : '#0ecb81';
 const liveDefaults = { notLive: true, ls: { counts: '', rows: [], noRows: false, noRowsText: '' }, s30: { tip: '26 个品种记分；SOXL、KORU 仅风向不记', n: '26 / 30', tag: '样本不足', w: '14 条', l: '9 条', o: '3 条', note: '满 30 条才显示胜率（带 95% 区间）和平均净 R' }, scatsNote: '按近 30 天的出信号速度，4 类最快约 3 月中、最慢约 5 月中各满 30 条。历史回测按 12-19 定案 C 不放进前端，离线跑一次。', tradeDay: '12-19', windText: '偏多 5/5', windFg: upC, wind: ['BTC', 'QQQ', 'SPY', '黄金', 'SOXL'].map((s) => ({ s, a: '▲', c: upC })), windTip: '', sessTag: '美股盘外薄盘', sessTip: '美股盘外薄盘：新信号只记不计分，已有信号照常监控', sessFg: '#9aa5b1', showEvt: true,
   wsDownTitle: '行情已断开，正在重连（第 2 次）。', wsDownText: '价格停在 16:28，全部变灰；下单、平仓、改止损都已禁用。', thinNote: '盘外 1 · 止损太近 1', sampleText: '样本不足（26/30）', flowNote: '（10 条原始，同簇已折叠）· 只观察和记分，不触发系统单', noRowsText: '这组筛选下没有信号。',
-  chartMsgOn: false, chartMsg: '', scoreDemo: false, scoreDemoText: '', stratLive: false, stratLiveText: '', showDemo: true, isLive: false, srcText: '币安 WebSocket，历史用 REST 补', codeText: 'XAUUSDT.P 等按 TradingView 写法，开发前核对', sysNote: 'v2、R3b（主观单除外）', storeNote: '', resetAcct: () => {}, resetLabel: '', resetBorder: '#2d3746', resetFg: '#e6edf3' };
+  chartMsgOn: false, chartMsg: '', scoreDemo: false, scoreDemoText: '', stratLive: false, stratLiveText: '', showDemo: true, isLive: false, srcText: '币安 WebSocket，历史用 REST 补', codeText: 'XAUUSDT.P 等按 TradingView 写法，开发前核对', sysNote: 'v2、R3b（主观单除外）', storeNote: '', snapLabel: '', snapGo: () => {}, resetAcct: () => {}, resetLabel: '', resetBorder: '#2d3746', resetFg: '#e6edf3' };
 Object.assign(mk, { srcLabel: '参考信号', stopLabel: '止损（默认 = 信号失效位）', hasChase: true, canSide: false, sides: [], sideNote: '' });
 return {
 ...liveDefaults,
@@ -1516,7 +1516,7 @@ renderVals() {
   const st = this.state; const d = this.D(); const L = this.L; const n = this.now();
   st.positions.forEach((p) => { if (p.t) { p.h = Math.max(0.001, (n - p.t) / 3600000); p.stopH = p.h; } });
   st.recov = st.recovAt && n - st.recovAt < 7 * 86400000 ? Math.floor((n - st.recovAt) / 86400000) + 1 : 0;
-  const fresh = Date.now() - L.last < 15000; st.ws = (L.mode === 'ws' || L.mode === 'poll') && fresh;
+  const fresh = Date.now() - L.last < 15000; st.ws = (L.mode === 'ws' || L.mode === 'poll' || L.mode === 'snap') && fresh;
   if (this.E) this.applySignals();
   const v = super.renderVals();
   const set = (o) => () => this.setState(o); const A = this.acct(); const u = d.uMap[st.sel]; const info = L.info[st.sel]; const ses = this.sessOf(st.sel);
@@ -1526,10 +1526,10 @@ renderVals() {
   v.card = { ...v.card, px: u.px != null ? this.fp(st.sel, u.px) : '—', chg: u.chg == null ? '—' : (u.chg >= 0 ? '+' : '−') + Math.abs(u.chg).toFixed(2) + '%', chgFg: u.chg == null ? '#8b95a1' : (u.chg >= 0 ? '#0ecb81' : '#f6465d'), sess: ses.text, sessFg: ses.fg,
     note: info && !info.ok ? '币安没有可交易的 ' + code : (u.tier === 'wind' ? '仅风向 · 不出信号、不记分' : (held ? '有模拟持仓 · 自选置顶' : (amb || (u.tier === 'core' ? '主盯 · 可记主观单' : '宽篮子 · 只看不交易')))) };
   /* 连接状态 */
-  const modeName = { ws: '币安 WebSocket · 实时', poll: '币安 REST 轮询 · 2 秒', boot: '正在连接币安…', down: '行情断开 · 重连中' }[fresh ? L.mode : (L.mode === 'boot' ? 'boot' : 'down')];
+  const modeName = { snap: '快照 · ' + (L.snapT ? this.dstr(L.snapT) + ' ' + this.hm(L.snapT) : ''), ws: '币安 WebSocket · 实时', poll: '币安 REST 轮询 · 2 秒', boot: '正在连接币安…', down: '行情断开 · 重连中' }[fresh ? L.mode : (L.mode === 'boot' ? 'boot' : 'down')];
   Object.assign(v, { wsLine: modeName, wsColor: down ? '#c3cad4' : '#0ecb81', lastUpdate: L.last ? this.hms(L.last + L.skew) : '—', wsDown: down,
     wsDownTitle: L.mode === 'boot' ? '正在连接币安行情…' : '行情断开，正在重连。', wsDownText: (L.mode === 'boot' ? '连上之前不能下单、平仓、改止损。' : '价格停在 ' + (L.last ? this.hms(L.last + L.skew) : '—') + '，全部变灰；下单、平仓、改止损都已禁用。') + (L.err ? ' 原因：' + L.err : ''),
-    runPill: down ? (L.mode === 'boot' ? '连接中…' : '行情断开') : (L.mode === 'ws' ? '实时行情 · WebSocket' : '实时行情 · 轮询'), showDemo: false, isLive: true, isPending: false });
+    runPill: down ? (L.mode === 'boot' ? '连接中…' : '行情断开') : (L.mode === 'snap' ? '快照 · 冻结在 ' + this.dstr(L.snapT) + ' ' + this.hm(L.snapT) : (L.mode === 'ws' ? '实时行情 · WebSocket' : '实时行情 · 轮询')), showDemo: false, isLive: true, isPending: false });
   /* 大盘风向与美股时段 */
   const wk = ['BTC', 'QQQ', 'SPY', '黄金', 'SOXL']; let up = 0, dn = 0;
   const wind = wk.map((s) => { const w = L.wind[s]; if (w === 1) up++; if (w === -1) dn++; return { s, a: w === 1 ? '▲' : (w === -1 ? '▼' : (w === 0 ? '—' : '…')), c: down ? '#5d6876' : (w === 1 ? '#0ecb81' : (w === -1 ? '#f6465d' : '#8b95a1')) }; });
@@ -1566,7 +1566,7 @@ renderVals() {
     stratLive: true, stratLiveText: '模拟账户按币安真实价格记账，存在这台电脑的这个浏览器里。v2、R3b 系统单要一直开着的引擎才能自动开平，现在不会自动开平，这里只有你的主观单。止损、止盈：网页开着时每秒检查；关掉再打开，会用 1 分钟 K 线把中间漏的补查一遍（同一根 K 线先后不明时按先碰止损算）。资金费这版没扣。',
     sysNote: '引擎未接：现在不会自动开平', srcText: '币安公开接口 · WS 优先，不通改轮询', tradeDay: this.tday(n).slice(5), codeText: L.missing.length ? '查不到：' + L.missing.join('、') : '28 个都对上了；ANT、SKHY 待你确认',
     storeNote: '现在 ' + nAll + ' 笔持仓、' + nC + ' 笔已平仓。清空后净值回到 10,000、峰值重设，清掉就找不回。换浏览器、清浏览器数据也会丢。开多个分页会自动同步，但最好只开一个。' + (L.saveErr ? ' ⚠ ' + L.saveErr : ''),
-    resetLabel: st.resetArm ? '再点一次：确认清空模拟账户' : '清空模拟账户', resetBorder: st.resetArm ? '#f6465d' : '#2d3746', resetFg: st.resetArm ? '#ffb3bd' : '#e6edf3',
+    snapLabel: L.snapMsg || (L.mode === 'snap' ? '快照模式下不能再打快照' : '下载快照（给别的 AI 检查用）'), snapGo: () => { if (this.snapshot) this.snapshot(); }, resetLabel: st.resetArm ? '再点一次：确认清空模拟账户' : '清空模拟账户', resetBorder: st.resetArm ? '#f6465d' : '#2d3746', resetFg: st.resetArm ? '#ffb3bd' : '#e6edf3',
     resetAcct: () => { if (!st.resetArm) { this.setState({ resetArm: true }); return; } this.setState({ resetArm: false, positions: [], closed: [], peak: 10000, recovAt: 0, recText: '', events: this.event('账户', '模拟账户已清空，净值回到 10,000', '#29b6f6').slice(0, 1), toast: '模拟账户已清空。', panel: '', drawer: false }); } });
   const PR = { ema: '现行参数：4H 已收盘 K 线；日线 EMA50 比 5 天前高且日收盘在其上（空单反过来）；近 3 根最低点碰到 EMA20/50（含 0.2% 容差）、之前 3–6 根里收过在 EMA20 上方，确认 K 为阳线、收在 EMA20 和 EMA50 上方并高于前一根，量 ≥ 20 根均量 1.2 倍；失效位 = 近 3 根最低点 − 0.2 × ATR14。', squeeze: '现行参数：前 12 根 4H 箱体高度 ≤ 2.5 × ATR50；实体 ≥ 整根 50%，收在箱体外；同时段量比（前 10 天同一个 4H 时段均量）≥ 1.5 倍；失效位 = 箱体中线。', chip: '现在没出：方向口径没定（拥挤时顺着做还是反着做），定了再接。', fake: '现行参数：刺破前 20 根 4H 最高/最低点后同一根收回区间内，量 ≥ 20 根均量；失效位 = 影线极值外 0.1 × ATR14。' };
   if (v.rules) v.rules = v.rules.map((r, i) => ({ ...r, how: r.how + ' ' + (PR[d.ruleDefs[i][1]] || '') }));
@@ -1585,9 +1585,17 @@ const Feed = (() => {
   let app, L, d, rerender; const b2s = {}; const s2b = {}; const busy = {}; const at = { poll: 0, t24: 0, prem: 0, sched: 0, wind: 0, catch: 0, save: 0, wsTry: 0, info: 0, eng: Infinity };
   let ws = null, wsIdx = 0, wsGot = false, dirty = false, killWs = null;
   const tnow = () => Date.now() + (L.skew || 0);
+  const REC = {}; let SNAP = null;
+  function fromSnap(path) {
+    if (path in SNAP.rec) return SNAP.rec[path];
+    const m = path.match(/klines\?symbol=(\w+)&interval=(\w+)&limit=(\d+)/); if (!m) return undefined;
+    let best = null; Object.keys(SNAP.rec).forEach((k) => { if (k.indexOf('symbol=' + m[1] + '&interval=' + m[2] + '&') > 0 && k.indexOf('startTime') < 0 && (!best || SNAP.rec[k].length > best.length)) best = SNAP.rec[k]; });
+    return best ? best.slice(-(+m[3])) : (path.indexOf('startTime') > 0 ? [] : undefined);
+  }
   async function get(path) {
+    if (SNAP) { if (path === '/fapi/v1/time') return { serverTime: SNAP.t }; const v = fromSnap(path); if (v === undefined) throw new Error('快照里没有这份数据'); return JSON.parse(JSON.stringify(v)); }
     const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 12000);
-    try { const r = await fetch(API + path, { cache: 'no-store', signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+    try { const r = await fetch(API + path, { cache: 'no-store', signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json(); REC[path] = j; return j; }
     catch (e) { throw new Error(e.name === 'AbortError' ? '超时' : (e.message === 'Failed to fetch' ? '连不上 fapi.binance.com' : e.message)); }
     finally { clearTimeout(tm); }
   }
@@ -1655,21 +1663,29 @@ const Feed = (() => {
       const c = +x.c, o = +x.o; setPx(s, c, o > 0 ? (c - o) / o * 100 : null); };
     sock.onclose = fail; sock.onerror = () => { try { sock.close(); } catch (e) {} fail(); };
   }
+  async function snapshot() {
+    const syms = Object.keys(s2b); const q = []; syms.forEach((s) => ['15m', '1h', '4h', '1d', '1w'].forEach((iv) => q.push([s, iv]))); L.snapMsg = '打包中…'; rerender();
+    const w = async () => { while (q.length) { const [s, iv] = q.shift(); try { await klines(s, iv, 150); } catch (e) {} } }; await Promise.all([w(), w(), w(), w()]);
+    const blob = new Blob([JSON.stringify({ v: 1, t: tnow(), rec: REC })], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'snapshot.json'; document.body.appendChild(a); a.click(); a.remove();
+    L.snapMsg = '已下载 snapshot.json（' + Math.round(blob.size / 1024) + ' KB）'; rerender();
+  }
   async function boot() {
+    const sp = new URLSearchParams(location.search).get('snapshot');
+    if (sp !== null && !SNAP) { try { SNAP = await fetch(sp && sp !== '1' ? sp : 'snapshot.json', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); L.snapT = SNAP.t; } catch (e) { L.err = '快照读不到：' + e.message; L.mode = 'down'; rerender(); return; } }
     try { await loadInfo(); } catch (e) { L.err = '读不到币安合约列表：' + e.message; L.mode = 'down'; rerender(); setTimeout(boot, 10000); return; }
     await Promise.all([once('t24', pull24h), once('prem', pullPrem), once('sched', pullSched)]);
     at.t24 = at.prem = at.sched = Date.now(); if (L.last) L.mode = 'poll';
     try { await catchUpAll(); } catch (e) { L.err = '补查止损失败：' + e.message; }
     at.catch = Date.now(); L.ready = true;
     { const txt = '已连上币安：' + (28 - L.missing.length) + ' 个合约' + (L.missing.length ? '，查不到 ' + L.missing.join('、') : ''); app.state.events = app.state.events.filter((e) => e.text !== txt); app.setState({ events: app.event('行情', txt, '#0ecb81') }); }
-    openWS(); once('wind', pullWind); at.wind = Date.now(); at.eng = Date.now(); once('eng', pullEngine); loop();
+    if (SNAP) L.mode = 'snap'; else openWS(); once('wind', pullWind); at.wind = Date.now(); at.eng = Date.now(); once('eng', pullEngine); loop();
   }
   function wantChart() {
     const st = app.state; const n = Date.now(); const tf = st.tf || '4H'; const key = st.sel + '|' + tf; const want = st.view === 'chart' || st.drawer || st.view === 'signals';
     if (want && L.ready !== undefined && L.info[st.sel] && L.info[st.sel].ok && (!L.kAt[key] || n - L.kAt[key] > (L.k[key] ? 10000 : 5000))) once('k:' + key, () => pullChart(st.sel, tf).then(rerender));
   }
   function loop() {
-    const n = Date.now(); const st = app.state;
+    const n = Date.now(); const st = app.state; if (SNAP) { L.last = n; at.poll = at.t24 = at.wsTry = n; }
     if (L.mode === 'ws' && n - L.lastMsg > 10000) { L.mode = 'poll'; if (killWs) killWs(); }
     if (L.mode !== 'ws' && n - at.poll >= 2000) { at.poll = n; once('poll', pollPrice); }
     if (L.mode !== 'ws' && n - at.t24 >= 30000) { at.t24 = n; once('t24', pull24h); }
@@ -1684,7 +1700,7 @@ const Feed = (() => {
     if (n - at.save > 15000) { at.save = n; app.save(); }
     setTimeout(loop, 1000);
   }
-  return { start(a, r) { app = a; L = a.L; d = a.D(); rerender = () => { at.paint = Date.now(); r(); }; app.onState = () => { if (L.info[app.state.sel]) wantChart(); }; boot(); }, poke() { dirty = true; } };
+  return { start(a, r) { app = a; L = a.L; d = a.D(); rerender = () => { at.paint = Date.now(); r(); }; app.onState = () => { if (L.info[app.state.sel]) wantChart(); }; app.snapshot = () => { if (!SNAP) snapshot(); }; boot(); }, poke() { dirty = true; } };
 })();
 
 (function () {
